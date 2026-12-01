@@ -4668,7 +4668,6 @@ class MainWindow(QMainWindow,
 
             pos_x = 50+thumb_ui_size
             pos_y = scroll_offset + 50 + n * H
-            # library_page_rect = left_col_check_rect
             additional_y_offset = 30
             THUMBNAIL_WIDTH = Globals.THUMBNAIL_WIDTH
             s_thumb_rect = QRect(0, 0, THUMBNAIL_WIDTH, THUMBNAIL_WIDTH)
