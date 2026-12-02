@@ -3148,10 +3148,10 @@ class BoardMixin(BoardTextEditItemMixin):
 
             if board_item.poster_board_index is not None:
                 pbd = board_item._poster_board_data
-                pscale = board_item.poster_scale
-                pbd_rect = QRectF(0, 0, pbd.width()*pscale, pbd.height()*pscale)
-                pbd_rect.moveBottomLeft(label_rect.topLeft())
                 if pbd is not None:
+                    pscale = board_item.poster_scale
+                    pbd_rect = QRectF(0, 0, pbd.width()*pscale, pbd.height()*pscale)
+                    pbd_rect.moveBottomLeft(label_rect.topLeft())
                     painter.drawPixmap(pbd_rect.toRect(), pbd)
 
         else:
