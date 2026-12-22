@@ -254,6 +254,13 @@ class CropDataHelper():
 
         return copied
 
+class PlaceWrapper():
+    def __init__(self, place_data):
+        self._ui_control_panel_rect = None
+        self._selected = False
+        self.place_data = place_data
+        self.thumbnail = None
+
 class BoardItem():
 
     FRAME_PADDING = 40.0
@@ -794,6 +801,21 @@ class PluginInfo():
         board.board_SetPlugin(self)
 
 
+class BoardControlPanelModes():
+
+    THUMBNAILS = 0
+    USER_PLACES = 1
+    BUTTONS_ONLY = 2
+
+    @classmethod
+    def all_values(cls):
+        return [
+            cls.THUMBNAILS,
+            cls.USER_PLACES,
+            cls.BUTTONS_ONLY,
+        ]
+
+
 class BoardMixin(BoardTextEditItemMixin):
 
     # для поддержки миксинов
@@ -949,6 +971,24 @@ class BoardMixin(BoardTextEditItemMixin):
         self.ipc_servers = []
 
         self.board_loading_details_text = None
+
+        self.board_control_panel_mode = BoardControlPanelModes.THUMBNAILS
+        self.BoardControlPanelModes = BoardControlPanelModes
+        self.PlaceWrapper = PlaceWrapper
+
+    def board_jump_to_user_place(self, index):
+        self.board_fly_over(user_call=True, user_defined_place_index=index)
+
+    def board_cycle_cp_modes(self):
+        self.board_control_panel_mode = \
+            self.board_util_next_cycled(
+                self.board_control_panel_mode,
+                BoardControlPanelModes.all_values()
+            )
+        self.update()
+        GB = self.globals
+        if GB.control_panel:
+            GB.control_panel.update()
 
     def board_FindPlugin(self, plugin_filename):
         found_pi = None
@@ -1893,7 +1933,8 @@ class BoardMixin(BoardTextEditItemMixin):
                     point_tuple = user_point[0]
                     region_width = user_point[1]
                     region_height = user_point[2]
-                    user_defined_places.append((QPointF(*point_tuple), region_width, region_height))
+                    place = PlaceWrapper((QPointF(*point_tuple), region_width, region_height))
+                    user_defined_places.append(place)
                 obj.user_defined_places = user_defined_places
                 continue
 
@@ -2099,7 +2140,8 @@ class BoardMixin(BoardTextEditItemMixin):
         # сохранение юзер-поинтов отдельно,
         # т.к. QPointF не сериализуется самостоятельно в tuple
         user_defined_places_serialized = []
-        for pos, region_width, region_height in board.user_defined_places:
+        for place in board.user_defined_places:
+            pos, region_width, region_height = place.place_data
             user_defined_places_serialized.append(((pos.x(), pos.y()), region_width, region_height))
         board_attributes.append(('user_defined_places', 'BoardUserDefinedPlacesList', user_defined_places_serialized))
 
@@ -3483,10 +3525,12 @@ class BoardMixin(BoardTextEditItemMixin):
         if not self.show_user_defined_places:
             return
         painter.setPen(QPen(Qt.red, 5))
-        for point, w, h in cf.board.user_defined_places:
+        for wrapper in cf.board.user_defined_places:
+            point, w, h = wrapper.place_data
             painter.drawPoint(self.board_MapToViewport(point))
         painter.setBrush(Qt.NoBrush)
-        for point, w, h in cf.board.user_defined_places:
+        for wrapper in cf.board.user_defined_places:
+            point, w, h = wrapper.place_data
             r = QRectF(0, 0, w, h)
             r.moveCenter(point)
             r = self.board_MapRectToViewport(r)
@@ -5962,7 +6006,7 @@ class BoardMixin(BoardTextEditItemMixin):
                 board_mapped_pos = self.board_MapToBoard(pos)
                 board_mapped_vr = self.board_MapRectToBoard(self.rect())
                 place = [board_mapped_pos, board_mapped_vr.width(), board_mapped_vr.height()]
-                cf.board.user_defined_places.append(place)
+                cf.board.user_defined_places.append(PlaceWrapper(place))
 
         elif event.button() == Qt.MiddleButton:
             if no_mod:
@@ -7048,7 +7092,7 @@ class BoardMixin(BoardTextEditItemMixin):
     def board_is_flyover_ongoing(self):
         return bool(self.fly_pairs)
 
-    def board_fly_over(self, user_call=False):
+    def board_fly_over(self, user_call=False, user_defined_place_index=None):
         if self.board_is_items_transformation_ongoing():
             return
 
@@ -7057,6 +7101,7 @@ class BoardMixin(BoardTextEditItemMixin):
         if user_call and self.fly_pairs:
             self.cancel_all_anim_tasks()
             self.fly_pairs = []
+            self.fly_pairs_one_item = False
             return
 
         viewport_center_pos = self.board_get_viewport_center()
@@ -7073,7 +7118,9 @@ class BoardMixin(BoardTextEditItemMixin):
 
             use_user_defined_places = bool(cf.board.user_defined_places)
 
-            if use_user_defined_places:
+            if user_defined_place_index is not None:
+                pass
+            elif use_user_defined_places:
                 menu = RoundedQMenu()
                 action_up = menu.addAction(_("Over user-defined places"))
                 action_items = menu.addAction(_("Over items"))
@@ -7087,8 +7134,14 @@ class BoardMixin(BoardTextEditItemMixin):
                     use_user_defined_places = False
 
             if use_user_defined_places:
-                for point, region_width, region_height in cf.board.user_defined_places:
+                for place in cf.board.user_defined_places:
+                    point, region_width, region_height = place.place_data
                     locations_data_list.append(LocData(point, region_width, region_height, None))
+
+                if user_defined_place_index is not None:
+                    only_one = locations_data_list[user_defined_place_index]
+                    locations_data_list = [only_one]
+
             else:
                 nearest_item = self.board_get_nearest_item(cf)
                 items_list = self.board_get_original_items_order(cf.board.items_list)
@@ -7104,6 +7157,7 @@ class BoardMixin(BoardTextEditItemMixin):
                 return
 
             self.fly_pairs = get_cycled_pairs(locations_data_list)
+            self.fly_pairs_one_item = len(locations_data_list) == 1
             region = self.board_MapRectToBoard(self.rect())
             pair = [
                 LocData(current_pos, region.width(), region.height(), None),
@@ -7113,7 +7167,6 @@ class BoardMixin(BoardTextEditItemMixin):
         # pair будет None только когда анимация уже пошла
         if pair is None:
             pair = next(self.fly_pairs)
-
 
         def get_bx_by(loc_data):
             if loc_data.board_item:
@@ -7194,6 +7247,11 @@ class BoardMixin(BoardTextEditItemMixin):
             )
 
         def animate_pause():
+
+            # если только один айтем в очереди, то выходим
+            if self.fly_pairs_one_item:
+                self.board_fly_over(user_call=True)
+                return
 
             self.animate_properties(
                 [

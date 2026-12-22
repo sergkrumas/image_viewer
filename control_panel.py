@@ -29,13 +29,15 @@ from functools import partial
 __import__('builtins').__dict__['_'] = __import__('gettext').gettext
 
 class ControlPanelButton(QPushButton):
-    def __init__(self, id, *args, callback=None):
+    def __init__(self, id, *args, callback=None, main_window=None):
         super().__init__(*args)
         self.id = id
         # для того, чтобы подсказка изменялась в лейбле панели управления
         self.setMouseTracking(True)
         if callback:
             self.clicked.connect(lambda: callback())
+        if main_window:
+            self.main_window = main_window
 
     def set_font(self, painter, large=True, special=None):
         font = painter.font()
@@ -402,6 +404,21 @@ class ControlPanelButton(QPushButton):
         elif self.id == "space":
             pass
 
+        elif self.id == "board_control_panel_mode_toggle":
+
+            mw = self.main_window
+            self.set_font(painter, special=38)
+            text = ""
+            mode = mw.board_control_panel_mode
+            modes = mw.BoardControlPanelModes
+            if mode == modes.THUMBNAILS:
+                text = "THUMB\nNAILS"
+            elif mode == modes.USER_PLACES:
+                text = "USER\nPLACES"
+            elif mode == modes.BUTTONS_ONLY:
+                text = "BUTNS\nONLY" 
+            r = painter.drawText(self.rect(), Qt.AlignCenter, text)
+
         painter.end()
 
 class ControlPanel(QWidget, UtilsMixin):
@@ -592,6 +609,13 @@ class ControlPanel(QWidget, UtilsMixin):
             ]
         elif requested_page == MW.pages.BOARD_PAGE:
             self.all_buttons = [
+
+                ControlPanelButton("board_control_panel_mode_toggle", _("Toggle board control panel mode"),
+                                    callback=self.board_control_panel_mode_toggle,
+                                    main_window=MW),
+
+                self.space_btn_generator(),
+
                 ControlPanelButton("settings", _("Settings"), callback=self.show_settings_window),
                 ControlPanelButton("help", _("Help"), callback=self.toggle_help),
 
@@ -721,6 +745,10 @@ class ControlPanel(QWidget, UtilsMixin):
         self.underMouseFileData = None
 
         self.setMouseTracking(True)
+
+    def board_control_panel_mode_toggle(self):
+        MW = self.parent()
+        MW.board_cycle_cp_modes()
 
     def control_panel_timer_handler(self):
 
@@ -900,8 +928,11 @@ class ControlPanel(QWidget, UtilsMixin):
     def paintEvent(self, event):
         painter = QPainter()
         painter.begin(self)
-        folder_data = self.LibraryData().current_folder()
+        fd = self.LibraryData().current_folder()
         main_window = self.globals.main_window
+
+        draw_thumbnails = True
+        draw_board_user_places = False
 
         if not main_window.is_start_page_active():
 
@@ -914,7 +945,19 @@ class ControlPanel(QWidget, UtilsMixin):
             painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
             painter.setRenderHint(QPainter.HighQualityAntialiasing, True)
 
-            self.thumbnails_drawing(painter, folder_data)
+            if main_window.is_board_page_active():
+                modes = main_window.BoardControlPanelModes
+                if main_window.board_control_panel_mode != modes.THUMBNAILS:
+                    draw_thumbnails = False
+                if main_window.board_control_panel_mode == modes.USER_PLACES:
+                    draw_board_user_places = True
+
+            if draw_thumbnails:
+                self.thumbnails_drawing(painter, fd)
+
+            if draw_board_user_places:
+                self.thumbnails_drawing(painter, None, user_places=fd.board.user_defined_places)
+
         painter.end()
 
     def selection_MousePressEvent(self, event, override=False):
@@ -980,7 +1023,8 @@ class ControlPanel(QWidget, UtilsMixin):
 
     def thumbnails_drawing(self, painter, imgs_to_show, pos_x=0, pos_y=0,
                     library_page_rect=None, current_index=None, draw_mirror=True,
-                    additional_y_offset=30, history_row=False):
+                    additional_y_offset=30, history_row=False,
+                    user_places=None):
         THUMBNAIL_WIDTH = self.globals.THUMBNAIL_WIDTH
         AUGMENTED_THUBNAIL_INCREMENT = self.globals.AUGMENTED_THUBNAIL_INCREMENT
         MULTIROW_THUMBNAILS_PADDING = self.globals.MULTIROW_THUMBNAILS_PADDING
@@ -993,7 +1037,13 @@ class ControlPanel(QWidget, UtilsMixin):
         if not is_call_from_main_window:
             ROW_LENGTH = self.calculate_row_length()
 
-        if imgs_to_show is None:
+        _images_list_selected = None
+
+        if user_places is not None:
+            items_list = user_places
+            overrided_current_index = False
+            fod = []
+        elif (imgs_to_show is None) and (user_places is None):
             return
         elif isinstance(imgs_to_show, self.LibraryData.FolderData):
             # library folders rows and control panel row
@@ -1002,13 +1052,13 @@ class ControlPanel(QWidget, UtilsMixin):
             overrided_current_index = False
             if not fod.images_list:
                 return
-            images_list = imgs_to_show.images_list
+            items_list = imgs_to_show.images_list
             _images_list_selected = fod._images_list_selected
         else:
             # history row
             overrided_current_index = True
             _images_list_selected = None
-            images_list = imgs_to_show
+            items_list = imgs_to_show
 
         # закомментировано из-за вызова get_index_centered_list в модуле LibraryData,
         # иначе не будет того желаемого эффекта,
@@ -1018,7 +1068,7 @@ class ControlPanel(QWidget, UtilsMixin):
         # ведь я мог добавить эти три строчки, чтобы пофиксить очередной краш,
         # поэтому посмотрю как код будет вести себя,
         # и уже потом решу окончательно, выпиливать или нет
-        # first_thm = images_list[0].get_thumbnail()
+        # first_thm = items_list[0].get_thumbnail()
         # if not first_thm:
         #     return
 
@@ -1057,14 +1107,14 @@ class ControlPanel(QWidget, UtilsMixin):
 
 
         if not history_row:
-            for image_index, file_data in enumerate(images_list):
+            for image_index, file_data in enumerate(items_list):
                 file_data._ui_control_panel_rect = None
 
 
         if multirow:
 
             # отрисовка рядов в полноэкранном режиме
-            for image_index, file_data in enumerate(images_list):
+            for image_index, file_data in enumerate(items_list):
                 thumbnail = file_data.get_thumbnail()
                 if not thumbnail:
                     continue
@@ -1103,10 +1153,13 @@ class ControlPanel(QWidget, UtilsMixin):
                 self.underMouseFileData = None
 
             # отрисовка одного ряда в панели управления, в истории прсмотров и в папках библиотеки
-            for image_index, file_data in enumerate(images_list):
-                thumbnail = file_data.get_thumbnail()
-                if not thumbnail:
-                    continue
+
+            if user_places is None:
+                items_list = [i_d for i_d in items_list if i_d.get_thumbnail()]
+
+
+            for image_index, item_data in enumerate(items_list):
+
                 offset_x = 0
                 if pos_x:
                     offset_x = pos_x + THUMBNAIL_WIDTH*image_index
@@ -1114,7 +1167,10 @@ class ControlPanel(QWidget, UtilsMixin):
                     # ради анимационного эффекта пришлось разделить выражение
                     # offset_x = r.width()/2-THUMBNAIL_WIDTH/2+THUMBNAIL_WIDTH*(image_index-current_index)
                     # на зависимую и независимую от current_index части
-                    if isinstance(imgs_to_show, self.LibraryData.FolderData):
+                    if user_places:
+                        relative_offset_x = 0
+
+                    elif isinstance(imgs_to_show, self.LibraryData.FolderData):
                         # control panel row
                         relative_offset_x = fod.relative_thumbnails_row_offset_x
                     else:
@@ -1122,12 +1178,15 @@ class ControlPanel(QWidget, UtilsMixin):
                         relative_offset_x = -THUMBNAIL_WIDTH*current_index
 
                     if is_board_page_active and not is_call_from_main_window:
-                        offset_x = THUMBNAIL_WIDTH*(image_index + 1) + fod.absolute_board_thumbnails_row_offset_x
+                        if user_places:
+                            offset_x = THUMBNAIL_WIDTH*(image_index + 1)
+                        else:
+                            offset_x = THUMBNAIL_WIDTH*(image_index + 1) + fod.absolute_board_thumbnails_row_offset_x
                     else:
                         offset_x = r.width()/2+THUMBNAIL_WIDTH*image_index-THUMBNAIL_WIDTH/2 + relative_offset_x
                 thumb_rect = QRectF(offset_x, additional_y_offset+pos_y, THUMBNAIL_WIDTH, THUMBNAIL_WIDTH).toRect()
 
-                if file_data._selected and not is_call_from_main_window:
+                if item_data._selected and not is_call_from_main_window:
                     thumb_rect_ = thumb_rect.adjusted(0, -AUGMENTED_THUBNAIL_INCREMENT, 0, 0)
                     # специальные параметры, чтобы увеличенное изоражение не косоёбило
                     # _offset высчитывает смещение в координатах s_thumb_rect через проекцию
@@ -1146,8 +1205,8 @@ class ControlPanel(QWidget, UtilsMixin):
                 # если миниатюра помещается в отведённой зоне library_page_rect
                 if library_page_rect.contains(thumb_rect_.topRight()):
                     highlighted = thumb_rect.contains(cursor_pos)
-                    if highlighted and not is_call_from_main_window:
-                        self.underMouseFileData = file_data
+                    if highlighted and not is_call_from_main_window and not user_places:
+                        self.underMouseFileData = item_data
                     cases = (
                                 highlighted,
                                 is_call_from_main_window,
@@ -1158,17 +1217,24 @@ class ControlPanel(QWidget, UtilsMixin):
                         painter.setOpacity(1.0)
                     else:
                         painter.setOpacity(0.5)
-                    # draw thumbnail
-                    if thumbnail != self.globals.DEFAULT_THUMBNAIL:
-                        painter.drawRect(thumb_rect)
                     if not history_row:
-                        file_data._ui_control_panel_rect = thumb_rect_
+                        item_data._ui_control_panel_rect = thumb_rect_
 
-                    if file_data._selected:
-                        painter.setOpacity(1.0)
+                    # draw thumbnail
+                    thumbnail = item_data.thumbnail
+                    if thumbnail:
+                        if thumbnail != self.globals.DEFAULT_THUMBNAIL:
+                            painter.drawRect(thumb_rect)
 
-                    painter.drawPixmap(thumb_rect_, thumbnail, s_thumb_rect_)
+                        if item_data._selected:
+                            painter.setOpacity(1.0)
+
+                        painter.drawPixmap(thumb_rect_, thumbnail, s_thumb_rect_)
                     painter.setOpacity(1.0)
+
+                    if user_places:
+                        painter.setPen(QPen(Qt.white))
+                        painter.drawText(thumb_rect_, Qt.AlignCenter, f'{image_index}')
 
                     if image_index == current_index and self.globals.DEBUG:
                         old_pen = painter.pen()
@@ -1199,7 +1265,7 @@ class ControlPanel(QWidget, UtilsMixin):
                         painter.setBrush(old_brush)
 
                     # draw thumbnail mirrored copy
-                    if draw_mirror:
+                    if thumbnail and draw_mirror:
                         thumb_rect = QRectF(
                             offset_x,
                             30+THUMBNAIL_WIDTH,
@@ -1269,32 +1335,34 @@ class ControlPanel(QWidget, UtilsMixin):
 
         else:
 
-            for image_index, file_data in enumerate(fod.get_phantomed_image_list()):
+            if not user_places and fod:
 
-                relative_offset_x = fod.relative_thumbnails_row_offset_x
+                for image_index, file_data in enumerate(fod.get_phantomed_image_list()):
 
-                if is_board_page_active and not is_call_from_main_window:
-                    offset_x = THUMBNAIL_WIDTH*(image_index + 1) - THUMBNAIL_WIDTH/2 + fod.absolute_board_thumbnails_row_offset_x
-                else:
-                    offset_x = r.width()/2+THUMBNAIL_WIDTH*image_index - THUMBNAIL_WIDTH + relative_offset_x
-                sel_rect = QRectF(offset_x, additional_y_offset+pos_y, THUMBNAIL_WIDTH, THUMBNAIL_WIDTH).toRect()
+                    relative_offset_x = fod.relative_thumbnails_row_offset_x
 
-                sel_rect.adjust(5, 0, -5, 0) # немного сплющиваем
+                    if is_board_page_active and not is_call_from_main_window:
+                        offset_x = THUMBNAIL_WIDTH*(image_index + 1) - THUMBNAIL_WIDTH/2 + fod.absolute_board_thumbnails_row_offset_x
+                    else:
+                        offset_x = r.width()/2+THUMBNAIL_WIDTH*image_index - THUMBNAIL_WIDTH + relative_offset_x
+                    sel_rect = QRectF(offset_x, additional_y_offset+pos_y, THUMBNAIL_WIDTH, THUMBNAIL_WIDTH).toRect()
 
-                if sel_rect.contains(self.mapped_cursor_pos()):
-                    if fod.check_insert_position(image_index):
-                        cursor_rect = sel_rect
-                        self.cursor_rect_index = image_index
+                    sel_rect.adjust(5, 0, -5, 0) # немного сплющиваем
+
+                    if sel_rect.contains(self.mapped_cursor_pos()):
+                        if fod.check_insert_position(image_index):
+                            cursor_rect = sel_rect
+                            self.cursor_rect_index = image_index
+                        painter.setOpacity(1.0)
+                    else:
+                        painter.setOpacity(0.3)
+
+                    if self.globals.DEBUG:
+                        painter.setPen(QPen(Qt.green))
+                        painter.setBrush(Qt.NoBrush)
+                        painter.drawRect(sel_rect)
+
                     painter.setOpacity(1.0)
-                else:
-                    painter.setOpacity(0.3)
-
-                if self.globals.DEBUG:
-                    painter.setPen(QPen(Qt.green))
-                    painter.setBrush(Qt.NoBrush)
-                    painter.drawRect(sel_rect)
-
-                painter.setOpacity(1.0)
 
         # отрисовка курсора для визуализации места вставки
         if cursor_rect and _images_list_selected:
@@ -1336,14 +1404,27 @@ class ControlPanel(QWidget, UtilsMixin):
         AUGMENTED_THUBNAIL_INCREMENT = self.globals.AUGMENTED_THUBNAIL_INCREMENT
         MULTIROW_THUMBNAILS_PADDING = self.globals.MULTIROW_THUMBNAILS_PADDING
 
-        is_call_from_main_window = isinstance(self, self.globals.main_window.__class__)
-        is_board_page_active = self.globals.main_window.is_board_page_active()
+        main_window = self.globals.main_window
+        is_call_from_main_window = isinstance(self, main_window.__class__)
+        is_board_page_active = main_window.is_board_page_active()
 
         ROW_LENGTH = self.calculate_row_length()
 
+        if is_board_page_active:
+            if main_window.board_control_panel_mode == main_window.BoardControlPanelModes.BUTTONS_ONLY:
+                if define_cursor_shape or click or click_handler:
+                    return False
+
         fod = self.LibraryData().current_folder()
+
+        is_user_places_activated = main_window.board_control_panel_mode == main_window.BoardControlPanelModes.USER_PLACES
+
+        if is_user_places_activated:
+            items_list = fod.board.user_defined_places
+        else:
+            items_list = fod.images_list
+
         _images_list_selected = fod._images_list_selected
-        images_list = fod.images_list
         current_index = fod.get_current_index()
         r = self.rect()
         check_rect = r.adjusted(-THUMBNAIL_WIDTH, -THUMBNAIL_WIDTH, THUMBNAIL_WIDTH, THUMBNAIL_WIDTH)
@@ -1412,14 +1493,12 @@ class ControlPanel(QWidget, UtilsMixin):
 
         else:
 
-            for image_index, file_data in enumerate(images_list):
-                thumbnail = file_data.get_thumbnail()
+            items_list = [f_d for f_d in items_list if f_d._ui_control_panel_rect]
 
-                if not file_data._ui_control_panel_rect:
-                    continue
-                d_rect = file_data._ui_control_panel_rect
+            for item_index, item_data in enumerate(items_list):
 
-                if file_data._selected:
+                d_rect = item_data._ui_control_panel_rect
+                if item_data._selected:
                     d_rect = d_rect.adjusted(0, -AUGMENTED_THUBNAIL_INCREMENT, 0, 0)
 
                 case1 = d_rect.contains(cursor_pos) and selection_rect is None
@@ -1429,17 +1508,20 @@ class ControlPanel(QWidget, UtilsMixin):
                         if define_cursor_shape:
                             return True
                         # elif select:
-                        #     toggle_selection_flag(file_data)
+                        #     toggle_selection_flag(item_data)
                         #     return
                         elif selection_rect:
-                            if not file_data._touched:
-                                file_data._touched = True
-                                toggle_selection_flag(file_data)
+                            if not item_data._touched:
+                                item_data._touched = True
+                                toggle_selection_flag(item_data)
                         elif click:
-                            self.LibraryData().jump_to_image(image_index)
+                            self.LibraryData().jump_to_image(item_index)
                             return
                         elif click_handler:
-                            click_handler(file_data)
+                            if isinstance(item_data, main_window.PlaceWrapper):
+                                main_window.board_jump_to_user_place(item_index)
+                            else:
+                                click_handler(item_data)
                             return
 
 
