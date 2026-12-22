@@ -416,7 +416,7 @@ class ControlPanelButton(QPushButton):
             elif mode == modes.USER_PLACES:
                 text = "USER\nPLACES"
             elif mode == modes.BUTTONS_ONLY:
-                text = "BUTNS\nONLY" 
+                text = "BUTNS\nONLY"
             r = painter.drawText(self.rect(), Qt.AlignCenter, text)
 
         painter.end()
