@@ -976,6 +976,8 @@ class BoardMixin(BoardTextEditItemMixin):
         self.BoardControlPanelModes = BoardControlPanelModes
         self.PlaceWrapper = PlaceWrapper
 
+        self.cropping_data_promises = []
+
     def board_jump_to_user_place(self, index):
         self.board_fly_over(user_call=True, user_defined_place_index=index)
 
