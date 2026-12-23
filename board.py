@@ -3251,10 +3251,16 @@ class BoardMixin(BoardTextEditItemMixin):
                 full_quality = any((
                     full_quality,
                     board_item.force_full_quality,
-                    board_item.types.ITEM_IMAGE and board_item.animated_file and (case4 or board_item.scrubbed)
+                    board_item.types.ITEM_IMAGE and board_item.animated_file and (case4 or board_item.scrubbed),
                 ))
                 if full_quality:
-                    self.board_trigger_item_pixmap_loading(board_item)
+                    if board_item not in self.cropping_data_promises:
+                        # при загрузке доски из файла в self.cropping_data_promises могут находится айтемы,
+                        # к которым была применена обрезка.
+                        # Но если здесь мы тригернём загрузку хайрезной версии,
+                        # то все данные об обрезке будут загружены неправильно.
+                        # Проверка в self.cropping_data_promises позволяет избежать этого
+                        self.board_trigger_item_pixmap_loading(board_item)
                     if self.STNG.board_load_hires_in_sep_process:
                         if board_item._is_pending_hiRes:
                             image_to_draw = file_data.preview
