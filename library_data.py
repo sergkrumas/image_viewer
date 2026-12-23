@@ -1081,7 +1081,7 @@ class LibraryData(BoardLibraryDataMixin, CommentingLibraryDataMixin, TaggingLibr
             pass_time = time.time() - start_time
             LibraryData().total_TIME += pass_time
 
-            if board_loading:
+            if MW.STNG.board_progressive_board_file_loading and board_loading:
                 MW.board_loading_details_text = file_data.filepath[:]
                 MW.update()
                 processAppEvents(update_only=True)
