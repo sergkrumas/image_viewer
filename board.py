@@ -2463,12 +2463,12 @@ class BoardMixin(BoardTextEditItemMixin):
     def board_draw_long_process_label(self, painter):
         if self.long_loading:
             self.board_draw_wait_label(painter,
-                socondary_text=self.long_process_label_text,
+                secondary_text=self.long_process_label_text,
                 details_text=self.board_loading_details_text
             )
 
     def board_draw_wait_label(self, painter, primary_text=_("WAITING"),
-                                                        socondary_text=_("creating previews"),
+                                                        secondary_text=_("creating previews"),
                                                         details_text=None):
         painter.save()
         font = painter.font()
@@ -2491,7 +2491,7 @@ class BoardMixin(BoardTextEditItemMixin):
         # font.setWeight(900)
         painter.setFont(font)
 
-        text = " ".join(socondary_text).upper()
+        text = " ".join(secondary_text).upper()
         secondary_text_rect = painter.boundingRect(main_text_rect, alignment, text)
         brush = QBrush(Qt.black)
         painter.setBrush(brush)
