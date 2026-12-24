@@ -4358,9 +4358,12 @@ class BoardMixin(BoardTextEditItemMixin):
 
     def board_add_item_note(self):
         current_folder_data = self.LibraryData().current_folder()
-        if current_folder_data.virtual:
-            self.show_center_label(_("You cannot create note-item inside virtual folder board"), error=True)
-            return
+        # 24.12.26, sergkrumas: закоментирую запрет,
+        # в 2026 он смотрится нелепо и не даёт толком
+        # дебажить в режиме дебага, где папка доски всегда виртуальная
+        # if current_folder_data.virtual:
+        #     self.show_center_label(_("You cannot create note-item inside virtual folder board"), error=True)
+        #     return
         ni = BoardItem(BoardItem.types.ITEM_NOTE)
         self.board_set_tracking_data(ni, current_folder_data)
         current_folder_data.board.items_list.append(ni)
