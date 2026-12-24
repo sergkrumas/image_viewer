@@ -171,6 +171,9 @@ class BoardTextEditItemMixin():
             return True
         return False
 
+    def board_TextElementIsAsActiveElementInEditMode(self, elem):
+        return elem is not None and hasattr(elem, 'editing') and elem.editing
+
     def board_TextElementIsActiveElement(self):
         """
             extern method

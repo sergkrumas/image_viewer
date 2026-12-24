@@ -5773,8 +5773,9 @@ class BoardMixin(BoardTextEditItemMixin):
         if self.AD_TOOLBOX.visible and self.board_AD_toolbox_pressEvent(event):
             return
 
-        if self.board_TextElementMousePressEvent(event):
-            return
+        if self.board_TextElementIsAsActiveElementInEditMode(self.active_element):
+            if self.board_TextElementMousePressEvent(event):
+                return
 
         self.active_element = None
 
