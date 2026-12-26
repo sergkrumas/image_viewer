@@ -6598,6 +6598,9 @@ class BoardMixin(BoardTextEditItemMixin):
         elif mdata and mdata.hasUrls():
             self.board_prepare_incoming_urls(mdata)
 
+        elif mdata and '\n' in text:
+            self.board_prepare_multiline_filepaths_input(text)
+
         else:
             self.show_center_label(_("Nothing to paste"), error=True)
 
@@ -7496,6 +7499,24 @@ class BoardMixin(BoardTextEditItemMixin):
                     return default_path
         return "."
 
+    def board_prepare_multiline_filepaths_input(self, text):
+        strip_chars = ' -\t'
+        paths = []
+        for line in text.split("\n"):
+            # убираем пробелы, табуляции, дефисы слева и справа
+            path_like = line.lstrip(strip_chars).rstrip(strip_chars)
+            paths.append(path_like)
+
+        cf = self.board_prepare_multifolder_board_initialize()
+
+        for path in paths:
+            if os.path.isfile(path):
+                self.LibraryData().add_image_to_folderdata(path, cf)
+
+        self.board_prepare_multifolder_board_finalize(cf, vertical_layout=False)
+
+        # self.show_center_label('\n'.join(paths))
+
     def board_select_folders_dialog(self, default_path):
         selected_folders = []
         dialog = QFileDialog(self)
@@ -7530,6 +7551,14 @@ class BoardMixin(BoardTextEditItemMixin):
         dialog.deleteLater()
         return selected_folders
 
+    def board_prepare_multifolder_board_initialize(self):
+        cf = self.LibraryData().current_folder() # usually startapp virtual folder
+
+        cf.images_list.clear()
+        cf.set_current_index(0)
+
+        return cf
+
     def board_prepare_multifolder_board(self):
         default_path = self.board_retrieve_default_path_for_multifolder()
 
@@ -7539,10 +7568,7 @@ class BoardMixin(BoardTextEditItemMixin):
             self.show_center_label(_('No folders selected!'), error=True)
             return
 
-        cf = self.LibraryData().current_folder() #startapp virtual folder
-
-        cf.images_list.clear()
-        cf.set_current_index(0)
+        cf = self.board_prepare_multifolder_board_initialize()
 
         for folder_path in selected_folders:
             self.LibraryData().handle_input_data(folder_path, pre_load=True)
@@ -7561,13 +7587,19 @@ class BoardMixin(BoardTextEditItemMixin):
             self.show_center_label(_("No images found in selected folders!"), error=True)
             return
 
+        self.board_prepare_multifolder_board_finalize(cf)
+
+        self.update()
+
+    def board_prepare_multifolder_board_finalize(self, cf, vertical_layout=True):
+
         for file_data in cf.images_list:
             file_data.folder_data = cf
 
         self.LibraryData().make_folder_current(cf, write_view_history=False)
 
         if self.Globals.ENABLE_PROGRESSIVE_BOARD_LAYOUT:
-            cf.board.force_vertical_layout = True # будет сброшен после окончания прогрессивной раскладки
+            cf.board.force_vertical_layout = True and vertical_layout # будет сброшен после окончания прогрессивной раскладки
             cf.previews_done = False
             self.Globals.ThumbnailsPreviewsThread(cf, self.Globals).start()
         else:
@@ -7577,8 +7609,6 @@ class BoardMixin(BoardTextEditItemMixin):
                 cf.board.ready = False
                 self.board_prepare_items_layout_and_viewport(cf)
                 self.board_do_place_items_in_column_or_row()
-
-        self.update()
 
     def board_show_AD_toolbox(self, viewport_center=False):
         if self.AD_TOOLBOX.visible:
