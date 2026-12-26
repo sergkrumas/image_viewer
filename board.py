@@ -7557,12 +7557,12 @@ class BoardMixin(BoardTextEditItemMixin):
                 # удаляем информацию о загруженной папке
                 self.LibraryData().delete_current_folder()
 
-        for file_data in cf.images_list:
-            file_data.folder_data = cf
-
         if not cf.images_list:
             self.show_center_label(_("No images found in selected folders!"), error=True)
             return
+
+        for file_data in cf.images_list:
+            file_data.folder_data = cf
 
         self.LibraryData().make_folder_current(cf, write_view_history=False)
 
