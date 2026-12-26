@@ -2186,6 +2186,14 @@ class BoardMixin(BoardTextEditItemMixin):
             fod = fod or self.board_get_main_board_folder(cufod)
             filename = '!board'
             save_folderpath = fod.folder_path
+            # (26 дек 26) TODO: я конечно понимают,
+            # что folder_label не совсем правильное название,
+            # но пока оставлю так
+            board_filepath = fod.folder_label
+            if os.path.exists(board_filepath):
+                filename = os.path.basename(board_filepath)
+                filename, extension_suffix = os.path.splitext(filename)
+                filename, format_suffix = os.path.splitext(filename)
             if os.path.isfile(save_folderpath):
                 # частенько тут оказывается путь на файл доски,
                 # и тогда надо избавиться от имени файла доски в этом пути
@@ -2201,7 +2209,7 @@ class BoardMixin(BoardTextEditItemMixin):
             return self.board_BuildBoardFilename(save_folderpath, filename)
 
         if not force_virtual:
-            # если плагин не активирован, то ищем папку главной доски и сохраняемся из неё
+            # если плагин не активирован, то ищем папку главной доски и сохраняемся в неё
             return default_handling(None)
         else:
             if cufod.virtual:
