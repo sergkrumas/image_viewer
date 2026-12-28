@@ -497,3 +497,100 @@ class BoardSnappingMixin():
 
     def board_snapping_map_dist_to_viewport(self, dist_vector):
         return dist_vector * QVector2D(self.canvas_scale_x, self.canvas_scale_y)
+
+    def board_PTWS_init(self):
+        # parameterized transform widget scaling
+        self.PTWS = False
+        self.PTWS_draw_monitor = False
+        self.PTWS_scaling_active_point_index = None
+        self.PTWS_scaling_active_point_pos = QPointF()
+
+    def board_SCALE_selected_items_draw_monitor(self, painter):
+        if not self.PTWS_draw_monitor:
+            return
+        if self.selection_box is None:
+            return
+        if self.PTWS_scaling_active_point_index is None:
+            return
+
+        cursor_pos = self.mapFromGlobal(QCursor().pos())
+        index = self.PTWS_scaling_active_point_index
+        if index == 4:
+            pivot_pos = self.__selection_box_qpolygon_centroid()
+        else:
+            pivot_pos = self.selection_box[index]
+
+        painter.save()
+        painter.setPen(QPen(Qt.red, 2))
+        painter.drawLine(cursor_pos, pivot_pos)
+        painter.restore()
+
+    def __selection_box_qpolygon_centroid(self):
+        c = QPointF(0, 0)
+        for p in self.selection_box:
+            c += p
+        c /= 4.0
+        return c
+
+    def board_SCALE_selected_items_choose_nearest_corner(self):
+        position = self.mapFromGlobal(QCursor().pos())
+        if self.selection_box is not None:
+            enumerated = list(enumerate(self.selection_box))
+            enumerated.append((4, self.__selection_box_qpolygon_centroid()))
+            diffs = {}
+            for index, point in enumerated:
+                diffs[index] = QVector2D(point - QPointF(position)).length()
+            diffs = sorted(diffs.items(), key=lambda x: x[1])
+            index = diffs[0][0]
+            self.PTWS_scaling_active_point_index = index
+            if index == 4:
+                # выбираем первую, но по идее, можно было бы выбрать любую другую
+                self.PTWS_scaling_active_point_pos = self.selection_box[0]
+            else:
+                self.PTWS_scaling_active_point_pos = self.selection_box[index]
+
+    def board_SCALE_selected_items(self, up=False, down=False, toggle_monitor=False):
+
+        if not self.selected_items:
+            return self.show_center_label("Nothing selected")
+
+        if (up or down):
+
+            # in screen pixels
+            VECTOR_LENGTH_FACTOR = self.STNG.one_key_selected_items_scaling_factor
+
+            if up:
+                pass
+
+            elif down:
+                VECTOR_LENGTH_FACTOR = -VECTOR_LENGTH_FACTOR
+
+            self.PTWS = True
+            self.board_SCALE_selected_items_choose_nearest_corner()
+
+            direction = QVector2D(self.PTWS_scaling_active_point_pos -
+                                    self.__selection_box_qpolygon_centroid()).normalized()
+            direction *= VECTOR_LENGTH_FACTOR
+            pos = self.PTWS_scaling_active_point_pos
+            parameter_pos = pos + direction.toPointF()
+
+            self.scaling_active_point_index = self.PTWS_scaling_active_point_index
+
+            self.SNAPPING._temp_no_cursor_snapping = True
+            self.board_START_selected_items_SCALING(None)
+            self.board_DO_selected_items_SCALING(parameter_pos)
+            self.board_FINISH_selected_items_SCALING(None)
+            self.SNAPPING._temp_no_cursor_snapping = False
+
+            self.board_SCALE_selected_items_choose_nearest_corner()
+            self.PTWS = False
+
+            # restore scale values signs, they may be corrupted by scaling one item with pivot in the center
+            for item in self.selected_items:
+                item.scale_x = math.copysign(item.scale_x, item._scale_x)
+                item.scale_y = math.copysign(item.scale_y, item._scale_y)
+
+        elif toggle_monitor:
+            self.PTWS_draw_monitor = not self.PTWS_draw_monitor
+            if self.PTWS_draw_monitor:
+                self.board_SCALE_selected_items_choose_nearest_corner()
