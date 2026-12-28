@@ -29,6 +29,8 @@ from collections import defaultdict
 import datetime
 import locale
 import operator
+import threading
+
 
 __import__('builtins').__dict__['_'] = __import__('gettext').gettext
 
@@ -63,6 +65,10 @@ class ThumbnailsPreviewsThread(QThread):
         self.progressive_grid_layout_enabled = _globals.ENABLE_PROGRESSIVE_GRID_LAYOUT_FOR_PREVIEWS
         self.progressive_board_layout_enabled = _globals.ENABLE_PROGRESSIVE_BOARD_LAYOUT
 
+        self._pause_event = threading.Event()
+        self._pause_event.set()  # изначально паузы нет (флаг поднят)
+        self._is_cancelled = False
+
     def start(self):
         super().start(QThread.IdlePriority)
 
@@ -72,6 +78,27 @@ class ThumbnailsPreviewsThread(QThread):
                 do_progressive_grid_layout=self.progressive_grid_layout_enabled,
                 do_progressive_board_layout=self.progressive_board_layout_enabled
             )
+
+    def toggle(self):
+        if self._pause_event.is_set():
+            self.pause()
+        else:
+            self.resume()
+
+    def pause(self):
+        # следующая итерация уснёт на wait()
+        self._pause_event.clear()
+        self.folder_data.progressive_layout_pause = True
+
+    def resume(self):
+        # разблокирует wait()
+        self._pause_event.set()
+        self.folder_data.progressive_layout_pause = False
+
+    def cancel(self):
+        # разбудить, чтобы выйти из цикла
+        self._is_cancelled = True
+        self._pause_event.set()
 
 
 class LibraryData(BoardLibraryDataMixin, CommentingLibraryDataMixin, TaggingLibraryDataMixin):
@@ -1026,6 +1053,7 @@ class LibraryData(BoardLibraryDataMixin, CommentingLibraryDataMixin, TaggingLibr
         MW = Globals.main_window
 
         if thread_instance is not None:
+
             thread_instance.update_signal.emit(ThreadRuntimeData(
                 int(id(thread_instance)),
                 -1,
@@ -1050,6 +1078,10 @@ class LibraryData(BoardLibraryDataMixin, CommentingLibraryDataMixin, TaggingLibr
                 continue
 
             if thread_instance is not None:
+                thread_instance._pause_event.wait()  # ждёт, пока не вызовут set()
+                if thread_instance._is_cancelled:
+                    break
+
                 # switch to main thread
                 thread_instance.msleep(1)
 
@@ -1570,6 +1602,8 @@ class FolderData():
             self._image_index = 0
 
         self.PreviewsGrid.set_empty_grids(self)
+
+        self.progressive_layout_pause = False
 
     def get_label_or_path(self):
         return self.folder_label or self.folder_path

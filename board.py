@@ -1227,6 +1227,9 @@ class BoardMixin(BoardTextEditItemMixin):
         elif check_scancode_for(event, Qt.Key_B) and ctrl_mod:
             self.grab().save('grab.png')
 
+        elif check_scancode_for(event, Qt.Key_J):
+            self.board_toggle_progressive_layout_thread_resuming()
+
         elif key == Qt.Key_Home:
             self.board_viewport_show_first_item()
 
@@ -3413,6 +3416,14 @@ class BoardMixin(BoardTextEditItemMixin):
 
             self.pending_image_items.clear()
 
+    def board_toggle_progressive_layout_thread_resuming(self):
+
+        cf = self.LibraryData().current_folder()
+        thread_pool = self.LibraryData().ThumbnailsPreviewsThread.threads_pool
+        for thread in thread_pool:
+            if thread.folder_data is cf:
+                thread.toggle()
+
     def board_image_received_callback(self, image_n_buffer, bi_id):
 
         if True:
@@ -3626,13 +3637,22 @@ class BoardMixin(BoardTextEditItemMixin):
 
     def board_draw_progressive_layout_animation(self, painter):
         if self.progressive_layout_ongoing:
+            cf = self.LibraryData().current_folder()
+
+            if cf.progressive_layout_pause:
+                painter.setPen(QPen(Qt.white))
+                painter.drawText(
+                    self.rect().adjusted(0, 10, 0, 0), 
+                    Qt.AlignHCenter | Qt.AlignTop,
+                    _('Pause').upper(),
+                )
+
             self.draw_rounded_frame_progress_label(painter,
                                         (RectHelper(self.rect()).top_center()+QPointF(0, 50)).toPoint(),
                                         _("Please wait").upper(),
                                         normalized_progress=time.time() % 1.0,
                                         from_center_to_sides=True,
             )
-
 
     def board_draw_board_info(self, painter, current_folder):
         if not self.show_board_info_overlay:
