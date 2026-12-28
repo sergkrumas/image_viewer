@@ -2161,12 +2161,21 @@ class BoardMixin(BoardTextEditItemMixin):
         })
         return board_base
 
-    def board_BuildBoardFilename(self, folder_path, filename):
+    def board_BuildBoardFileFormatSuffix(self):
         if self.STNG.use_cbor2_instead_of_json:
             file_format = 'cbor2'
         else:
             file_format = 'json'
-        board_filepath = os.path.normpath(os.path.join(folder_path, f"{filename}.{file_format}.board"))
+        return file_format
+
+    def board_BuildBoardFilename(self, filename):
+        file_format = self.board_BuildBoardFileFormatSuffix()
+        return f"{filename}.{file_format}.board"
+
+    def board_BuildBoardFilepath(self, folder_path, filename):
+        board_filepath = os.path.normpath(os.path.join(folder_path,
+            self.board_BuildBoardFilename(filename)
+        ))
         return board_filepath
 
     def board_dumpNonAutoSerialized(self, data):
@@ -2189,8 +2198,9 @@ class BoardMixin(BoardTextEditItemMixin):
             fod = fod or self.board_get_main_board_folder(cufod)
             filename = '!board'
             save_folderpath = fod.folder_path
-            # (26 дек 26) TODO: я конечно понимают,
-            # что folder_label не совсем правильное название,
+            # (26 дек 26) TODO: я конечно понимаю,
+            # что folder_label не совсем правильное
+            # название для переменной такого рода,
             # но пока оставлю так
             board_filepath = fod.folder_label
             if os.path.exists(board_filepath):
@@ -2201,7 +2211,7 @@ class BoardMixin(BoardTextEditItemMixin):
                 # частенько тут оказывается путь на файл доски,
                 # и тогда надо избавиться от имени файла доски в этом пути
                 save_folderpath = os.path.dirname(save_folderpath)
-            return self.board_BuildBoardFilename(save_folderpath, filename)
+            return self.board_BuildBoardFilepath(save_folderpath, filename)
 
         def virtual_folder_case_handling():
             filename = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -2209,7 +2219,7 @@ class BoardMixin(BoardTextEditItemMixin):
             if not os.path.exists(folder_path):
                 folder_path = self.set_path_for_saved_pictures(folder_path)
             save_folderpath = folder_path
-            return self.board_BuildBoardFilename(save_folderpath, filename)
+            return self.board_BuildBoardFilepath(save_folderpath, filename)
 
         if not force_virtual:
             # если плагин не активирован, то ищем папку главной доски и сохраняемся в неё
@@ -2252,7 +2262,21 @@ class BoardMixin(BoardTextEditItemMixin):
         # если находимся в зависимой доске,
         # то сохраняем корневую доску, а зависимая запишется вместе с ней
         main_fod = self.board_get_main_board_folder(cufod)
-        board_filepath = self.board_getBoardFilepath()
+
+        board_filepath = None
+        unvirtualize = False
+        if main_fod.virtual:
+            file_path, __ = QFileDialog.getSaveFileName(
+                self,
+                _("Save file"),
+                self.board_BuildBoardFilename('!board'),
+                "Board Files (*.board);",
+            )
+            if file_path:
+                board_filepath = file_path
+                unvirtualize = True
+        else:
+            board_filepath = self.board_getBoardFilepath()
 
         self.referenceItemAttrs = BoardItem(BoardItem.types.ITEM_UNDEFINED).__dict__
 
@@ -2304,6 +2328,9 @@ class BoardMixin(BoardTextEditItemMixin):
         self.show_center_label(text)
 
         del self.referenceItemAttrs
+
+        if unvirtualize:
+            main_fod.virtual = False
 
         if self.Globals.DEBUG:
             self.debug_file_io_filepath = board_filepath
