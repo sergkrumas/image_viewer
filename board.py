@@ -36,6 +36,8 @@ import hidapi_adapter
 from board_note_item import BoardTextEditItemMixin
 from board_align_distribution_ui import (TOOLWINDOW_BUTTONSIDS, ToolActions, ToolWindow, AlignType)
 
+from pathlib import Path
+
 import cbor2
 
 __import__('builtins').__dict__['_'] = __import__('gettext').gettext
@@ -1680,8 +1682,26 @@ class BoardMixin(BoardTextEditItemMixin):
 
         self.board_set_window_title(board_filepath)
 
+        other_boards = self.board_gather_other_folder_boards(board_filepath)
+
         msg = _("Board has been loaded from file {0} of format {1}").format(board_filepath, data_format_str)
+
+        if data:
+            msg2 = _("Other boards in the folder:")
+            msg += f"\n\n\n{msg2}\n\n" + "\n".join(other_boards)
+
         self.show_center_label(msg)
+
+    def board_gather_other_folder_boards(self, current_board_filepath):
+        folder_path = os.path.dirname(current_board_filepath)
+        current_file = os.path.basename(current_board_filepath)
+
+        boards_filenames = [
+            f.name for f in Path(folder_path).glob("*.board") 
+            if f.is_file() and os.path.normpath(f.resolve()) != os.path.normpath(current_board_filepath)
+        ]
+
+        return boards_filenames
 
     def board_poster_allowed_item_types(self):
         return (BoardItem.types.ITEM_IMAGE,)
