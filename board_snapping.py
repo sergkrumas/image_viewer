@@ -498,6 +498,16 @@ class BoardSnappingMixin():
     def board_snapping_map_dist_to_viewport(self, dist_vector):
         return dist_vector * QVector2D(self.canvas_scale_x, self.canvas_scale_y)
 
+
+
+
+
+
+
+
+
+
+
     def board_PTWS_init(self):
         # parameterized transform widget scaling
         self.PTWS = False
