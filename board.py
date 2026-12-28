@@ -1686,7 +1686,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         other_boards = self.board_gather_other_folder_boards(board_filepath)
 
-        msg = _("Board has been loaded from file {0} of format {1}").format(board_filepath, data_format_str)
+        msg = _("Board has been loaded from file {0} of format {1}").format(board_filepath, data_format_str.upper())
 
         if other_boards:
             msg2 = _("Other boards in the folder:")
