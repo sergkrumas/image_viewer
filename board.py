@@ -5266,6 +5266,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         self.PTWS = False
         self.PTWS_draw_monitor = False
         self.PTWS_scaling_active_point_index = None
+        self.PTWS_scaling_active_point_pos = QPointF()
 
     def board_SCALE_selected_items_draw_monitor(self, painter):
         if not self.PTWS_draw_monitor:
@@ -5313,6 +5314,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
     def board_SCALE_selected_items(self, up=False, down=False, toggle_monitor=False):
 
+        if not self.selected_items:
+            return self.show_center_label("Nothing selected")
+
         if (up or down):
 
             # in screen pixels
@@ -5335,9 +5339,11 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
             self.scaling_active_point_index = self.PTWS_scaling_active_point_index
 
+            self.SNAPPING._temp_no_cursor_snapping = True
             self.board_START_selected_items_SCALING(None)
             self.board_DO_selected_items_SCALING(parameter_pos)
             self.board_FINISH_selected_items_SCALING(None)
+            self.SNAPPING._temp_no_cursor_snapping = False
 
             self.board_SCALE_selected_items_choose_nearest_corner()
             self.PTWS = False

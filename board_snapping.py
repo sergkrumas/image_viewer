@@ -47,6 +47,7 @@ class BoardSnappingMixin():
         SNAPPING.anchors_sorted = False
         SNAPPING.activated_targets = list()
         SNAPPING.selection_box_board_mapped = None
+        SNAPPING._temp_no_cursor_snapping = False
 
     def board_items_snapping_finish(self):
         SNAPPING = self.SNAPPING
@@ -270,6 +271,9 @@ class BoardSnappingMixin():
     def board_items_scaling_snapping(self, cursor_mod, board_mapped_cursor_pos, cursor_pos_helper, proportional_scaling_mode):
 
         cursor_pos = scaling_vector = board_mapped_cursor_pos
+
+        if self.SNAPPING._temp_no_cursor_snapping:
+            return cursor_pos
 
         if not self.STNG.board_items_snapping:
             return cursor_pos
