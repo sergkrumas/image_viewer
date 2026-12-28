@@ -1688,7 +1688,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         msg = _("Board has been loaded from file {0} of format {1}").format(board_filepath, data_format_str)
 
-        if data:
+        if other_boards:
             msg2 = _("Other boards in the folder:")
             msg += f"\n\n\n{msg2}\n\n" + "\n".join(other_boards)
 
