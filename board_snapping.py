@@ -20,6 +20,16 @@
 
 
 from _utils import *
+from contextlib import contextmanager
+
+@contextmanager
+def without_cursor_snapping(snapping_obj):
+    snapping_obj._temp_no_cursor_snapping = True
+    try:
+        yield
+    finally:
+        snapping_obj._temp_no_cursor_snapping = False
+
 
 class BoardSnappingMixin():
 
@@ -586,11 +596,10 @@ class BoardSnappingMixin():
 
             self.scaling_active_point_index = self.PTWS_scaling_active_point_index
 
-            self.SNAPPING._temp_no_cursor_snapping = True
-            self.board_START_selected_items_SCALING(None)
-            self.board_DO_selected_items_SCALING(parameter_pos)
-            self.board_FINISH_selected_items_SCALING(None)
-            self.SNAPPING._temp_no_cursor_snapping = False
+            with without_cursor_snapping(self.SNAPPING):
+                self.board_START_selected_items_SCALING(None)
+                self.board_DO_selected_items_SCALING(parameter_pos)
+                self.board_FINISH_selected_items_SCALING(None)
 
             self.board_SCALE_selected_items_choose_nearest_corner()
             self.PTWS = False
