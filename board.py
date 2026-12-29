@@ -1699,7 +1699,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         current_file = os.path.basename(current_board_filepath)
 
         boards_filenames = [
-            f.name for f in Path(folder_path).glob("*.board") 
+            f.name for f in Path(folder_path).glob("*.board")
             if f.is_file() and os.path.normpath(f.resolve()) != os.path.normpath(current_board_filepath)
         ]
 
@@ -3691,7 +3691,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             if cf.progressive_layout_pause:
                 painter.setPen(QPen(Qt.white))
                 painter.drawText(
-                    self.rect().adjusted(0, 10, 0, 0), 
+                    self.rect().adjusted(0, 10, 0, 0),
                     Qt.AlignHCenter | Qt.AlignTop,
                     _('Pause').upper(),
                 )
