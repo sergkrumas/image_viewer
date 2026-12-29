@@ -4007,7 +4007,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
     def build_board_bounding_rect_to_board_data(self, folder_data, apply_global_scale=False):
         folder_data.board.bounding_rect = self._get_board_bounding_rect(folder_data, apply_global_scale=apply_global_scale)
 
-    def get_widget_cursor(self, source_pixmap, angle):
+    def board_get_widget_cursor(self, source_pixmap, angle):
         pixmap = QPixmap(source_pixmap.size())
         pixmap.fill(Qt.transparent)
         painter = QPainter()
@@ -4049,13 +4049,13 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         elif self.scaling_ongoing:
             if self.scale_rastr_source is not None:
-                cursor = self.get_widget_cursor(self.scale_rastr_source, self.board_get_cursor_angle())
+                cursor = self.board_get_widget_cursor(self.scale_rastr_source, self.board_get_cursor_angle())
                 self.setCursor(cursor)
             else:
                 self.setCursor(Qt.PointingHandCursor)
         elif self.rotation_ongoing:
             if self.rotate_rastr_source is not None:
-                cursor = self.get_widget_cursor(self.rotate_rastr_source, self.board_get_cursor_angle())
+                cursor = self.board_get_widget_cursor(self.rotate_rastr_source, self.board_get_cursor_angle())
                 self.setCursor(cursor)
             else:
                 self.setCursor(Qt.OpenHandCursor)
@@ -4063,11 +4063,11 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             self.board_TextElementCursorSetter()
         elif self.selection_box is not None:
             if self.is_over_scaling_activation_area(self.mapped_cursor_pos()):
-                cursor = self.get_widget_cursor(self.scale_rastr_source, self.board_get_cursor_angle())
+                cursor = self.board_get_widget_cursor(self.scale_rastr_source, self.board_get_cursor_angle())
                 self.setCursor(cursor)
 
             elif self.is_over_rotation_activation_area(self.mapped_cursor_pos()):
-                cursor = self.get_widget_cursor(self.rotate_rastr_source, self.board_get_cursor_angle())
+                cursor = self.board_get_widget_cursor(self.rotate_rastr_source, self.board_get_cursor_angle())
                 self.setCursor(cursor)
 
             elif self.is_over_translation_activation_area(self.mapped_cursor_pos()):
