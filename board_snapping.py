@@ -23,7 +23,7 @@ from _utils import *
 from contextlib import contextmanager
 
 @contextmanager
-def without_cursor_snapping(snapping_obj):
+def disable_cursor_snapping(snapping_obj):
     snapping_obj._temp_no_cursor_snapping = True
     try:
         yield
@@ -596,7 +596,7 @@ class BoardSnappingMixin():
 
             self.scaling_active_point_index = self.PTWS_scaling_active_point_index
 
-            with without_cursor_snapping(self.SNAPPING):
+            with disable_cursor_snapping(self.SNAPPING):
                 self.board_START_selected_items_SCALING(None)
                 self.board_DO_selected_items_SCALING(parameter_pos)
                 self.board_FINISH_selected_items_SCALING(None)
