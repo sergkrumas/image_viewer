@@ -4968,6 +4968,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         self.rotation_delta = self.rotation_end_angle_rad - self.rotation_start_angle_rad
         rotation_delta_degrees = math.degrees(self.rotation_delta)
         rotation = QTransform()
+
         if ctrl_mod:
             rotation_delta_degrees = self.board_step_rotation(rotation_delta_degrees)
         rotation.rotate(rotation_delta_degrees)
