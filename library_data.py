@@ -2224,7 +2224,7 @@ class FileData():
             self._is_animated_apng = LD.is_apng_file_animated(self.filepath)
         return self._is_animated_apng
 
-    # атрибут preview нужен для boards, иначе будет вылет
+    # атрибут preview нужен для boards
     @property
     def preview(self):
         if self._preview is None:
