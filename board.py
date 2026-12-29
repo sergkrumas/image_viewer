@@ -3548,7 +3548,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         if filepath == "":
             # для пустых групп (item_GROUP)
-            board_item.pixmap = board_item.item_folder_data.current_image().preview
+            board_item.pixmap = generate_info_pixmap(_("No images\nin group"), "", size=1000, no_background=False)
         else:
             try:
                 board_item.pixmap = QPixmap()

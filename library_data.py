@@ -2228,9 +2228,9 @@ class FileData():
     @property
     def preview(self):
         if self._preview is None:
-            self._preview = generate_info_pixmap(_("No images\nin group"), "", size=1000, no_background=False)
-            self.source_width = self.preview.width()
-            self.source_height = self.preview.height()
+            self._preview = generate_info_pixmap(_("No preview"), "", size=1000, no_background=False)
+            self.source_width = self._preview.width()
+            self.source_height = self._preview.height()
         else:
             return self._preview
     @preview.setter
