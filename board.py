@@ -36,7 +36,7 @@ import hidapi_adapter
 from board_note_item import BoardTextEditItemMixin
 from board_align_distribution_ui import (TOOLWINDOW_BUTTONSIDS, ToolActions, ToolWindow, AlignType)
 from board_snapping import BoardSnappingMixin
-
+from board_text_lines_to_radial_tree import main as board_text_lines_to_radial_tree_main
 
 from pathlib import Path
 
@@ -982,6 +982,8 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         self.cropping_data_promises = []
 
+        self.board_invoke_pos = None
+
     def board_jump_to_user_place(self, index):
         self.board_fly_over(user_call=True, user_defined_place_index=index)
 
@@ -1304,6 +1306,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             self.autoscroll_toggle_x()
         elif check_scancode_for(event, Qt.Key_Y) and no_mod:
             self.autoscroll_toggle_y()
+
+        elif check_scancode_for(event, Qt.Key_H):
+            self.board_text_lines_to_radial_tree_handler(shift_only)
 
         elif key == Qt.Key_F6:
             self.board_toggle_crossboard()
@@ -4609,6 +4614,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         bi.item_folder_data = None
         self.build_board_bounding_rect(cf)
         # self.board_select_items([bi])
+        return bi
 
     def board_add_link_to_database(self, li):
         indexes = (li.from_item.crossboard_index, li.to_item.crossboard_index)
@@ -8855,7 +8861,6 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         self.board_force_show_center_label(_("Finished!"))
 
-
     def board_get_selected_fdas(self):
         selected_fdas = []
         cf = self.LibraryData().current_folder()
@@ -8865,6 +8870,39 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                     selected_fdas.append(bi.file_data)
         return selected_fdas
 
+    def board_text_lines_to_radial_tree_handler(self, test_mode):
+
+        def tree_creation_callback(tree):
+ 
+            for node in tree.get_all_nodes():
+                bi = self.board_create_node_item()
+                bi.position = QPointF(node.x, node.y)
+                bi.label = node.text
+                node._bi = bi
+
+            for parent, child in tree.get_edges():
+                if parent._bi and child._bi:
+                    self.board_create_link_item(parent._bi, child._bi)
+
+            cf = self.LibraryData().current_folder()
+            self.build_board_bounding_rect(cf)
+
+        if test_mode:
+            board_text_lines_to_radial_tree_main(callback=tree_creation_callback)
+        else:
+
+            file_path, __ = QFileDialog.getOpenFileName(
+              self, _("Choose file"), "", "Text files (*.txt);;all files (*)"
+            )
+
+            if file_path:
+                with open(file_path, "r", encoding="utf-8") as file:
+                    input_lines = file.readlines()
+                    board_text_lines_to_radial_tree_main(
+                        input_lines=input_lines,
+                        callback=tree_creation_callback,
+                        radius_step=500
+                    )
 
 # для запуска программы прямо из этого файла при разработке и отладке
 if __name__ == '__main__':
