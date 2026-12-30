@@ -1239,6 +1239,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         elif check_scancode_for(event, Qt.Key_J):
             self.board_toggle_progressive_layout_thread_resuming()
 
+        elif check_scancode_for(event, Qt.Key_P):
+            self.board_change_item_path()
+
         elif key == Qt.Key_Home:
             self.board_viewport_show_first_item()
 
@@ -8903,6 +8906,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                         callback=tree_creation_callback,
                         radius_step=500
                     )
+
+    def board_change_item_path(self):
+        pass
 
 # для запуска программы прямо из этого файла при разработке и отладке
 if __name__ == '__main__':
