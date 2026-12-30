@@ -1222,6 +1222,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         elif check_scancode_for(event, Qt.Key_C) and ctrl_mod:
             self.board_control_c()
 
+        elif check_scancode_for(event, Qt.Key_C) and only_shift_mod:
+            self.board_copy_selected_items_paths()
+
         elif check_scancode_for(event, Qt.Key_V) and ctrl_mod:
             self.board_control_v()
 
@@ -6070,6 +6073,16 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
 
         self.update()
 
+    def board_copy_selected_items_paths(self):
+        paths = []
+        for bi in self.selected_items:
+            if bi.file_data is not None:
+                if bi.file_data.filepath:
+                    paths.append(bi.file_data.filepath)
+        if paths:
+            self._board_copy_text_to_cb("\n".join(paths))
+            self.show_center_label(_('Data copied to clipboard'), duration=1.0)
+
     def board_control_c(self):
         count = self.board_control_x_c_common()
         text = _("Copied to clipboard") + f': {count}'
@@ -6210,6 +6223,11 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             return bis[0]
         return None
 
+    def _board_copy_text_to_cb(self, text):
+        cb = QApplication.clipboard()
+        cb.clear(mode=cb.Clipboard)
+        cb.setText(text, mode=cb.Clipboard)
+
     def board_control_x_c_common(self, cut=False):
 
         if not self.selection_box:
@@ -6223,11 +6241,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
         else:
             selection_center_board = self.board_MapToBoard(self.selection_box.boundingRect().center())
 
-        cb = QApplication.clipboard()
-        cb.clear(mode=cb.Clipboard)
         serialized_data = self.board_serialize_to_CutCopyPasteData()
         clipboard_text = f'{COPY_SELECTED_BOARD_ITEMS_STR}:{os.getpid()}:{serialized_data}'
-        cb.setText(clipboard_text, mode=cb.Clipboard)
+        self._board_copy_text_to_cb(clipboard_text)
 
         items = self.board_get_selected_items_cutcopy()
         if cut:
