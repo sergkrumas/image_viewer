@@ -4243,7 +4243,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             for bi in items:
                 self.board_trigger_item_pixmap_loading(bi)
 
-    def board_delete_selected_board_items(self):
+    def board_delete_selected_board_items(self, pass_intro=False):
         cf = self.LibraryData().current_folder()
         items_list = cf.board.items_list
 
@@ -4270,14 +4270,19 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                 stat += _("items: {}").format(len(self.selected_items))
             if selected_links:
                 stat += '\n' + _("links: {}").format(len(selected_links))
-            reply = QMessageBox.question(self, _('Items removing confirmation'),
-                                         _("Are you sure you want to proceed?\n{}").format(stat),
-                                         QMessageBox.Yes | QMessageBox.No,
-                                         QMessageBox.No)
-            if reply == QMessageBox.Yes:
+
+            if pass_intro:
                 pass
+
             else:
-                return
+                reply = QMessageBox.question(self, _('Items removing confirmation'),
+                                             _("Are you sure you want to proceed?\n{}").format(stat),
+                                             QMessageBox.Yes | QMessageBox.No,
+                                             QMessageBox.No)
+                if reply == QMessageBox.Yes:
+                    pass
+                else:
+                    return
 
 
         if self.selected_items:
@@ -4478,6 +4483,7 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                 fi.update_corner_info()
                 self.board_select_items([fi])
                 self.update()
+                return fi
 
     def board_move_items_to_group(self, item_group=None, items=None, items_folder=None):
         if items_folder is None:
@@ -5926,12 +5932,13 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
             if path:
                 path = path.strip("/\\") #в начале пути могут быть слэши, что совсем не нужно на Windows
                 if os.path.isdir(path):
-                    self.board_add_item_folder(folder_path=path)
+                    return self.board_add_item_folder(folder_path=path)
                 else:
-                    self.board_validate_image_for_board_item(path)
+                    return self.board_validate_image_for_board_item(path)
         else:
             url = url.url()
-            self.board_download_file(url)
+            return self.board_download_file(url)
+        return None
 
     def board_do_prepare_incoming_urls(self, mime_data):
         for url in mime_data.urls():
@@ -6365,7 +6372,9 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                 ext = f'.{ext}'
             filepath = self.board_generate_filepath(cf, ext)
             urllib.request.urlretrieve(url, filepath)
-            self.board_create_new_image_item(filepath, cf).image_source_url = source_url
+            bi = self.board_create_new_image_item(filepath, cf)
+            bi.image_source_url = source_url
+            return bi
 
     def board_thumbnails_click_handler(self, file_data):
         self.board_fit_content_on_screen(file_data)
@@ -8908,7 +8917,43 @@ class BoardMixin(BoardTextEditItemMixin, BoardSnappingMixin):
                     )
 
     def board_change_item_path(self):
-        pass
+        if len(self.selected_items) != 1:
+            return
+
+        # TODO: (30 дек 26) тут надо проверять,
+        # есть ли вообще у айтема путь в файловой системе
+        # ведь у нод, линков, и фреймов его нет
+
+        # TODO: (30 дек 26) не поддерживаются файлы аудио/видео
+
+        bi = self.selected_items[0]
+
+        b_index = bi.board_index
+        cb_index = bi.crossboard_index
+        g_index = bi.board_group_index
+        position = bi.position
+
+        # вызываем удаление айтема, пусть с file_data, ссылками на неё разбирается специальный код
+        self.board_delete_selected_board_items(pass_intro=True)
+
+        self.LibraryData().setBoardItemsTracking(False)
+
+        new_path, __ = QFileDialog.getOpenFileName(None, _("Choose file"))
+
+        if new_path:
+            url = QUrl().fromLocalFile(new_path)
+            updated_bi = self.board_handle_incoming_url(url)
+
+            if updated_bi is not None:
+                updated_bi.board_index = b_index
+                updated_bi.crossboard_index = cb_index
+                updated_bi.board_group_index = g_index
+                updated_bi.position = position
+            else:
+                print('error')
+
+        self.LibraryData().setBoardItemsTracking(True)
+
 
 # для запуска программы прямо из этого файла при разработке и отладке
 if __name__ == '__main__':
